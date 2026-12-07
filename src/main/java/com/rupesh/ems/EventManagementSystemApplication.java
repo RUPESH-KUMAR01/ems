@@ -2,6 +2,8 @@ package com.rupesh.ems;
 
 import com.rupesh.ems.auth.JWTAuthenticator;
 import com.rupesh.ems.health.DatabaseHealthCheck;
+import io.prometheus.client.CollectorRegistry;
+import io.prometheus.client.dropwizard.DropwizardExports;
 import com.rupesh.ems.auth.RoleAuthorizer;
 import com.rupesh.ems.auth.UserPrincipal;
 import com.rupesh.ems.core.Event;
@@ -38,6 +40,7 @@ import com.rupesh.ems.resources.UserRegistrationsResource;
 import com.rupesh.ems.resources.EventResource;
 import com.rupesh.ems.resources.EventTeamResource;
 import com.rupesh.ems.resources.PaymentResource;
+import com.rupesh.ems.resources.PrometheusMetricsResource;
 import com.rupesh.ems.resources.SwaggerDocsResource;
 import com.rupesh.ems.resources.UserTeamResource;
 import com.rupesh.ems.resources.WebhookResource;
@@ -198,8 +201,11 @@ public class EventManagementSystemApplication
     environment.jersey().register(new PaymentResource(paymentService));
     environment.jersey().register(new WebhookResource(paymentService));
     environment.jersey().register(new SwaggerDocsResource());
+    environment.jersey().register(new PrometheusMetricsResource());
     environment.jersey().register(new RateLimitFilter(rateLimitService));
 
     environment.healthChecks().register("database", new DatabaseHealthCheck(sessionFactory));
+
+    CollectorRegistry.defaultRegistry.register(new DropwizardExports(environment.metrics()));
   }
 }
