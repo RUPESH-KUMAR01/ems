@@ -4,7 +4,7 @@ import com.rupesh.ems.auth.JWTAuthenticator;
 import com.rupesh.ems.health.DatabaseHealthCheck;
 import io.prometheus.client.CollectorRegistry;
 import io.prometheus.client.dropwizard.DropwizardExports;
-import io.prometheus.client.exporter.MetricsServlet;
+import com.rupesh.ems.health.PrometheusServlet;
 import com.rupesh.ems.auth.RoleAuthorizer;
 import com.rupesh.ems.auth.UserPrincipal;
 import com.rupesh.ems.core.Event;
@@ -207,7 +207,7 @@ public class EventManagementSystemApplication
 
     CollectorRegistry.defaultRegistry.register(new DropwizardExports(environment.metrics()));
     environment.admin()
-        .addServlet("prometheus", new MetricsServlet())
+        .addServlet("prometheus", new PrometheusServlet())
         .addMapping("/prometheus");
   }
 }
