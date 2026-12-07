@@ -15,6 +15,44 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: ems-backend
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/ems
+      LOG_DIR: /app/logs
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-rzp_test_unused}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-unused}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-local-dev-webhook}
+
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+
+    volumes:
+      - backend_logs:/app/logs
+
+  frontend:
+    build: ./frontend
+    container_name: ems-frontend
+
+    depends_on:
+      - backend
+
+    ports:
+      - "80:80"
+
 volumes:
   postgres_data:
-
+  backend_logs:

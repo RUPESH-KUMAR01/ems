@@ -1,6 +1,7 @@
 package com.rupesh.ems;
 
 import com.rupesh.ems.auth.JWTAuthenticator;
+import com.rupesh.ems.health.DatabaseHealthCheck;
 import com.rupesh.ems.auth.RoleAuthorizer;
 import com.rupesh.ems.auth.UserPrincipal;
 import com.rupesh.ems.core.Event;
@@ -198,5 +199,7 @@ public class EventManagementSystemApplication
     environment.jersey().register(new WebhookResource(paymentService));
     environment.jersey().register(new SwaggerDocsResource());
     environment.jersey().register(new RateLimitFilter(rateLimitService));
+
+    environment.healthChecks().register("database", new DatabaseHealthCheck(sessionFactory));
   }
 }

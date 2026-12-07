@@ -134,6 +134,10 @@
             <artifactId>twilio</artifactId>
             <version>12.1.1</version>
         </dependency>
+        <dependency>
+            <groupId>io.dropwizard.metrics</groupId>
+            <artifactId>metrics-core</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

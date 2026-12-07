@@ -1,0 +1,10 @@
+target/
+.git/
+.idea/
+*.md
+frontend/
+scripts/
+.env
+.env.local
+docs/
+*.log
