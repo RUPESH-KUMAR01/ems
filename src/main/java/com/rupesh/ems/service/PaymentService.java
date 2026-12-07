@@ -1,5 +1,7 @@
 package com.rupesh.ems.service;
 
+import com.codahale.metrics.Counter;
+import com.codahale.metrics.MetricRegistry;
 import com.razorpay.Order;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
@@ -45,12 +47,16 @@ public class PaymentService {
   private final String razorpayKeyId;
   private final String razorpayKeySecret;
   private final String webhookSecret;
+  private final Counter ordersCreated;
+  private final Counter paymentsCompleted;
+  private final Counter paymentsFailed;
 
   public PaymentService(
       PaymentDao paymentDao,
       EventRegistrationDao registrationDao,
       EventDao eventDao,
-      RazorpayConfig razorpayConfig) {
+      RazorpayConfig razorpayConfig,
+      MetricRegistry metrics) {
     this.paymentDao = paymentDao;
     this.registrationDao = registrationDao;
     this.eventDao = eventDao;
@@ -58,6 +64,9 @@ public class PaymentService {
     this.razorpayKeyId = razorpayConfig.getKeyId();
     this.razorpayKeySecret = razorpayConfig.getKeySecret();
     this.webhookSecret = razorpayConfig.getWebhookSecret();
+    this.ordersCreated = metrics.counter("ems.payments.orders.created");
+    this.paymentsCompleted = metrics.counter("ems.payments.completed");
+    this.paymentsFailed = metrics.counter("ems.payments.failed");
 
     if (mockPayments) {
       LOGGER.warn(
@@ -157,6 +166,7 @@ public class PaymentService {
       String razorpayOrderId = MOCK_ORDER_PREFIX + registrationId + "_" + Instant.now().toEpochMilli();
       Payment payment = new Payment(registrationId, fee, razorpayOrderId);
       payment = paymentDao.create(payment);
+      ordersCreated.inc();
       LOGGER.info(
           "Mock Razorpay order {} for registration {} (amount {} INR)",
           razorpayOrderId,
@@ -183,6 +193,7 @@ public class PaymentService {
           registrationId);
       Payment payment = new Payment(registrationId, fee, razorpayOrderId);
       payment = paymentDao.create(payment);
+      ordersCreated.inc();
       LOGGER.info(
           "Payment record created with ID: {} for registration {}",
           payment.getId(),
@@ -228,6 +239,7 @@ public class PaymentService {
 
         if (!isValid) {
           payment.setStatus(PaymentStatus.FAILED);
+          paymentsFailed.inc();
           LOGGER.warn(
               "Payment signature verification failed for registration ID: {}",
               payment.getRegistrationId());
@@ -236,6 +248,7 @@ public class PaymentService {
         }
       } catch (RazorpayException e) {
         payment.setStatus(PaymentStatus.FAILED);
+        paymentsFailed.inc();
         LOGGER.error(
             "Failed to verify payment for registration ID: {}", payment.getRegistrationId(), e);
         paymentDao.update(payment);
@@ -262,6 +275,7 @@ public class PaymentService {
                 });
 
     payment.setStatus(PaymentStatus.FAILED);
+    paymentsFailed.inc();
     payment = paymentDao.update(payment);
 
     LOGGER.info("Payment marked as failed for order {}", razorpayOrderId);
@@ -358,6 +372,7 @@ public class PaymentService {
 
     LOGGER.info("Updating payment status for order {}", orderId);
     payment.setStatus(PaymentStatus.FAILED);
+    paymentsFailed.inc();
     paymentDao.update(payment);
   }
 
@@ -368,6 +383,7 @@ public class PaymentService {
     payment.setPaidAt(Instant.now());
 
     Payment updatedPayment = paymentDao.update(payment);
+    paymentsCompleted.inc();
     LOGGER.info("Payment completed for registration {}", updatedPayment.getRegistrationId());
     EventRegistration registration =
         registrationDao

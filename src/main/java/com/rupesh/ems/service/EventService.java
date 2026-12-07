@@ -8,6 +8,8 @@ import com.rupesh.ems.core.Event;
 import com.rupesh.ems.core.EventStatus;
 import com.rupesh.ems.core.EventType;
 import com.rupesh.ems.core.EventVisibility;
+import com.codahale.metrics.Counter;
+import com.codahale.metrics.MetricRegistry;
 import com.rupesh.ems.db.EventDao;
 import com.rupesh.ems.exceptions.BadRequestException;
 import com.rupesh.ems.exceptions.ConflictException;
@@ -38,9 +40,17 @@ public class EventService {
               EnumSet.noneOf(EventStatus.class)));
 
   private final EventDao eventDao;
+  private final Counter eventsCreated;
+  private final Counter eventsPublished;
+  private final Counter eventsCancelled;
+  private final Counter eventsCompleted;
 
-  public EventService(EventDao eventDao) {
+  public EventService(EventDao eventDao, MetricRegistry metrics) {
     this.eventDao = eventDao;
+    this.eventsCreated = metrics.counter("ems.events.created");
+    this.eventsPublished = metrics.counter("ems.events.published");
+    this.eventsCancelled = metrics.counter("ems.events.cancelled");
+    this.eventsCompleted = metrics.counter("ems.events.completed");
   }
 
   public EventResponse createEvent(UserPrincipal user, CreateEventRequest request) {
@@ -66,6 +76,7 @@ public class EventService {
 
     validateEvent(event);
     event = eventDao.create(event);
+    eventsCreated.inc();
     LOGGER.info("Event created successfully with eventId={}", event.getId());
     return new EventResponse(event);
   }
@@ -138,7 +149,7 @@ public class EventService {
       throw new BadRequestException("Event cannot be published after it has started");
     }
     transitionEvent(event, EventStatus.PUBLISHED);
-
+    eventsPublished.inc();
     return new EventResponse(eventDao.update(event));
   }
 
@@ -151,7 +162,7 @@ public class EventService {
       throw new BadRequestException("Event cannot be cancelled after it has started");
     }
     transitionEvent(event, EventStatus.CANCELLED);
-
+    eventsCancelled.inc();
     return new EventResponse(eventDao.update(event));
   }
 
@@ -164,7 +175,7 @@ public class EventService {
       throw new BadRequestException("Event cannot be completed before its end time");
     }
     transitionEvent(event, EventStatus.COMPLETED);
-
+    eventsCompleted.inc();
     return new EventResponse(eventDao.update(event));
   }
 

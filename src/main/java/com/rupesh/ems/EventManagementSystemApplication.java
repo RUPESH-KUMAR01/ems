@@ -139,7 +139,7 @@ public class EventManagementSystemApplication
     SmsService smsService = new TwilioSmsService(configuration.getTwilioConfiguration());
     VerificationService verificationService =
         new VerificationService(verificationDao, userDao, emailService, smsService);
-    AuthService authService = new AuthService(userDao, jwtService);
+    AuthService authService = new AuthService(userDao, jwtService, environment.metrics());
     AdminService adminService =
         new AdminService(
             userDao,
@@ -150,17 +150,17 @@ public class EventManagementSystemApplication
             eventRegistrationDao,
             paymentDao);
 
-    EventService eventService = new EventService(eventDao);
+    EventService eventService = new EventService(eventDao, environment.metrics());
     EventTeamService eventTeamService =
         new EventTeamService(
             eventDao, teamDao, teamMemberDao, teamMembershipRequestDao, eventRegistrationDao);
     EventRegistrationService eventRegistrationService =
-        new EventRegistrationService(eventDao, teamDao, eventRegistrationDao);
+        new EventRegistrationService(eventDao, teamDao, eventRegistrationDao, environment.metrics());
     EventTeamRequestService eventTeamRequestService =
         new EventTeamRequestService(userDao, teamMembershipRequestDao, eventTeamService);
     PaymentService paymentService =
         new PaymentService(
-            paymentDao, eventRegistrationDao, eventDao, configuration.getRazorpayConfig());
+            paymentDao, eventRegistrationDao, eventDao, configuration.getRazorpayConfig(), environment.metrics());
     RateLimitService rateLimitService = new RateLimitService();
 
     JWTAuthenticator authenticator =
@@ -201,7 +201,7 @@ public class EventManagementSystemApplication
     environment.jersey().register(new PaymentResource(paymentService));
     environment.jersey().register(new WebhookResource(paymentService));
     environment.jersey().register(new SwaggerDocsResource());
-    environment.jersey().register(new RateLimitFilter(rateLimitService));
+    environment.jersey().register(new RateLimitFilter(rateLimitService, environment.metrics()));
 
     environment.healthChecks().register("database", new DatabaseHealthCheck(sessionFactory));
 

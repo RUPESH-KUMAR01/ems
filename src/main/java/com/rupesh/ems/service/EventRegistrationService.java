@@ -3,6 +3,8 @@ package com.rupesh.ems.service;
 import com.rupesh.ems.api.registration.res.EventRegistrationResponse;
 import com.rupesh.ems.auth.UserPrincipal;
 import com.rupesh.ems.core.*;
+import com.codahale.metrics.Counter;
+import com.codahale.metrics.MetricRegistry;
 import com.rupesh.ems.db.EventDao;
 import com.rupesh.ems.db.EventRegistrationDao;
 import com.rupesh.ems.db.TeamDao;
@@ -21,12 +23,16 @@ public class EventRegistrationService {
   private final EventDao eventDao;
   private final TeamDao teamDao;
   private final EventRegistrationDao registrationDao;
+  private final Counter registrationsCreated;
+  private final Counter registrationsCancelled;
 
   public EventRegistrationService(
-      EventDao eventDao, TeamDao teamDao, EventRegistrationDao registrationDao) {
+      EventDao eventDao, TeamDao teamDao, EventRegistrationDao registrationDao, MetricRegistry metrics) {
     this.eventDao = eventDao;
     this.teamDao = teamDao;
     this.registrationDao = registrationDao;
+    this.registrationsCreated = metrics.counter("ems.registrations.created");
+    this.registrationsCancelled = metrics.counter("ems.registrations.cancelled");
   }
 
   public EventRegistrationResponse register(Long eventId, Long teamId, UserPrincipal user) {
@@ -72,7 +78,9 @@ public class EventRegistrationService {
       EventRegistration registration =
           new EventRegistration(eventId, user.getId(), null, initialStatus);
       LOGGER.info("Created registration for user {}: {}", user.getId(), registration);
-      return new EventRegistrationResponse(registrationDao.create(registration));
+      EventRegistrationResponse response = new EventRegistrationResponse(registrationDao.create(registration));
+      registrationsCreated.inc();
+      return response;
     }
 
     if (teamId == null) {
@@ -119,7 +127,9 @@ public class EventRegistrationService {
     LOGGER.info("Initial registration status for team {} is {}", teamId, initialStatus);
     EventRegistration registration = new EventRegistration(eventId, null, teamId, initialStatus);
     LOGGER.info("Created registration for team {}: {}", teamId, registration);
-    return new EventRegistrationResponse(registrationDao.create(registration));
+    EventRegistrationResponse response = new EventRegistrationResponse(registrationDao.create(registration));
+    registrationsCreated.inc();
+    return response;
   }
 
   public void cancel(Long registrationId, UserPrincipal user) {
@@ -150,6 +160,7 @@ public class EventRegistrationService {
     }
 
     registration.setStatus(RegistrationStatus.CANCELLED);
+    registrationsCancelled.inc();
     LOGGER.info("Registration with ID {} has been cancelled", registrationId);
     registrationDao.update(registration);
   }

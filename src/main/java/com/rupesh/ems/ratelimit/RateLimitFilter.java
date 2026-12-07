@@ -1,5 +1,7 @@
 package com.rupesh.ems.ratelimit;
 
+import com.codahale.metrics.Counter;
+import com.codahale.metrics.MetricRegistry;
 import com.rupesh.ems.auth.UserPrincipal;
 import com.rupesh.ems.exceptions.TooManyRequestsException;
 import io.github.bucket4j.Bucket;
@@ -17,6 +19,7 @@ public class RateLimitFilter implements ContainerRequestFilter {
   @Context private HttpServletRequest request;
 
   private final RateLimitService service;
+  private final Counter rateLimitRejected;
 
   private static final Map<String, RateLimitPolicy> POLICIES =
       Map.of(
@@ -37,8 +40,9 @@ public class RateLimitFilter implements ContainerRequestFilter {
           "api/payments/verify",
           new RateLimitPolicy(30, 30, Duration.ofMinutes(1)));
 
-  public RateLimitFilter(RateLimitService service) {
+  public RateLimitFilter(RateLimitService service, MetricRegistry metrics) {
     this.service = service;
+    this.rateLimitRejected = metrics.counter("ems.ratelimit.rejected");
   }
 
   @Override
@@ -59,6 +63,7 @@ public class RateLimitFilter implements ContainerRequestFilter {
     ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
 
     if (!probe.isConsumed()) {
+      rateLimitRejected.inc();
       throw new TooManyRequestsException("Too many requests. Please try again later.");
     }
   }
